@@ -1,7 +1,7 @@
 // api/link-design-customer.js
 // Lie design/productId au client + TAG/RENAME immédiats
 // Clean: supprime 'needs-attribution' / 'zakeke-attributed'
-// 1M/2M: réconcilie selon markings; sème à partir de baseMmTags si nécessaire.
+// 1M/2M: applique le bon tag selon markings détecté
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN_REGEX
   ? new RegExp(process.env.ALLOWED_ORIGIN_REGEX)
@@ -61,57 +61,84 @@ async function getProduct(gid) {
   return d.product;
 }
 
-// NOUVELLE FONCTION : Appliquer le tag correspondant au nombre de marquages
-function applyMarkingsTag(existingTags, baseMmTags, markings) {
-  console.log('[applyMarkingsTag] Input:', { existingTags, baseMmTags, markings });
+// ============================================================
+// FONCTION PRINCIPALE : Appliquer les tags selon la logique
+// ============================================================
+function applyTagsLogic(existingTags, baseMmTags, markings) {
+  console.log('[applyTagsLogic] Input:', { existingTags, baseMmTags, markings });
   
-  // Si pas de graine, on ne peut rien faire
+  // Si pas de baseMmTags, on garde les tags existants tels quels
   if (!Array.isArray(baseMmTags) || baseMmTags.length === 0) {
-    console.log('[applyMarkingsTag] Pas de baseMmTags, on garde les tags existants');
+    console.log('[applyTagsLogic] Pas de baseMmTags → on garde les tags existants');
     return Array.from(new Set(existingTags));
   }
 
-  // Si pas de markings précisé, on garde les tags existants
+  // Si pas de markings défini, on garde les tags existants
   if (markings !== 1 && markings !== 2) {
-    console.log('[applyMarkingsTag] Markings non défini, on garde les tags existants');
+    console.log('[applyTagsLogic] Markings non défini → on garde les tags existants');
     return Array.from(new Set(existingTags));
   }
 
-  // Séparer les tags 1M/2M des autres
-  const mmTags = existingTags.filter(t => /-[12]M$/i.test(t));
-  const otherTags = existingTags.filter(t => !/-[12]M$/i.test(t));
+  // Séparer les tags existants : MM vs autres
+  const existingMmTags = existingTags.filter(t => /-[12]M$/i.test(t));
+  const existingOtherTags = existingTags.filter(t => !/-[12]M$/i.test(t));
 
-  console.log('[applyMarkingsTag] Tags séparés:', { mmTags, otherTags });
+  // Séparer les baseMmTags : MM vs autres
+  const baseMmTagsWithSuffix = baseMmTags.filter(t => /-[12]M$/i.test(t));
+  const baseMmTagsWithoutSuffix = baseMmTags.filter(t => !/-[12]M$/i.test(t));
 
-  // Extraire les préfixes uniques des baseMmTags (ex: "TS-CC-IN" de "TS-CC-IN-1M")
-  const basePrefixes = new Set();
-  baseMmTags.forEach(tag => {
-    const match = tag.match(/^(.+?)-[12]M$/i);
-    if (match) basePrefixes.add(match[1]);
+  console.log('[applyTagsLogic] Analyse:', {
+    existingMmTags,
+    existingOtherTags,
+    baseMmTagsWithSuffix,
+    baseMmTagsWithoutSuffix
   });
 
-  console.log('[applyMarkingsTag] Préfixes détectés:', Array.from(basePrefixes));
-
-  // Si on a plusieurs préfixes différents dans baseMmTags, on garde tous les tags correspondants
-  if (basePrefixes.size > 1) {
-    console.log('[applyMarkingsTag] Plusieurs préfixes → on garde tous les tags base + marquages');
-    const suffix = markings === 2 ? '2M' : '1M';
-    const tagsToAdd = Array.from(basePrefixes).map(prefix => `${prefix}-${suffix}`);
-    return Array.from(new Set([...otherTags, ...tagsToAdd]));
-  }
-
-  // Cas standard : un seul préfixe
-  if (basePrefixes.size === 1) {
-    const prefix = Array.from(basePrefixes)[0];
-    const suffix = markings === 2 ? '2M' : '1M';
-    const tagToAdd = `${prefix}-${suffix}`;
+  // ============================================================
+  // CAS 1 : baseMmTags contient des tags -1M/-2M
+  // → Produit avec 2 côtés personnalisables
+  // ============================================================
+  if (baseMmTagsWithSuffix.length > 0) {
+    console.log('[applyTagsLogic] CAS 1 : Produit avec tags -1M/-2M');
     
-    console.log('[applyMarkingsTag] Tag à ajouter:', tagToAdd);
-    return Array.from(new Set([...otherTags, tagToAdd]));
+    // Extraire les préfixes uniques (ex: "TS-CB-H-IN" de "TS-CB-H-IN-1M")
+    const prefixes = new Set();
+    baseMmTagsWithSuffix.forEach(tag => {
+      const match = tag.match(/^(.+?)-[12]M$/i);
+      if (match) prefixes.add(match[1]);
+    });
+
+    console.log('[applyTagsLogic] Préfixes détectés:', Array.from(prefixes));
+
+    // Pour chaque préfixe, on applique le bon suffixe selon markings
+    const suffix = markings === 2 ? '2M' : '1M';
+    const tagsToApply = Array.from(prefixes).map(prefix => `${prefix}-${suffix}`);
+
+    console.log('[applyTagsLogic] Tags à appliquer:', tagsToApply);
+
+    // Résultat final : autres tags existants + nouveaux tags MM
+    const result = Array.from(new Set([...existingOtherTags, ...tagsToApply]));
+    console.log('[applyTagsLogic] Résultat final:', result);
+    return result;
   }
 
-  // Si pas de préfixe trouvé, on garde tel quel
-  console.log('[applyMarkingsTag] Aucun préfixe valide, on garde tel quel');
+  // ============================================================
+  // CAS 2 : baseMmTags ne contient QUE des tags sans -1M/-2M
+  // → Produit avec 1 seul côté (mugs, chaussettes)
+  // ============================================================
+  if (baseMmTagsWithoutSuffix.length > 0) {
+    console.log('[applyTagsLogic] CAS 2 : Produit avec tag unique (ex: MUGS)');
+    
+    // On supprime tous les tags MM existants et on garde le tag de base
+    const result = Array.from(new Set([...existingOtherTags, ...baseMmTagsWithoutSuffix]));
+    console.log('[applyTagsLogic] Résultat final:', result);
+    return result;
+  }
+
+  // ============================================================
+  // CAS 3 : Fallback - on garde tel quel
+  // ============================================================
+  console.log('[applyTagsLogic] CAS 3 : Fallback - garde tel quel');
   return Array.from(new Set(existingTags));
 }
 
@@ -131,19 +158,20 @@ async function tagProductNow(productIdNum, customerTag, options = {}) {
 
       const existing = Array.isArray(pd.tags) ? pd.tags : [];
       
-      // 1) Nettoyage: supprimer ces tags temporaires s'ils traînent
+      // 1) Nettoyage: supprimer ces tags temporaires
       let next = existing.filter(t => t !== 'needs-attribution' && t !== 'zakeke-attributed');
 
       // 2) Tag pro
-      if (customerTag && !next.includes(customerTag)) next.push(customerTag);
+      if (customerTag && !next.includes(customerTag)) {
+        next.push(customerTag);
+      }
 
-      // 3) Application des tags 1M/2M selon la logique
+      // 3) Application de la logique des tags MM
       const mkNorm = (markings === 1 || markings === 2) ? markings : null;
       
-      // Si on a des baseMmTags ET un nombre de marquages défini, on applique la logique
       if (mkNorm !== null && Array.isArray(baseMmTags) && baseMmTags.length > 0) {
-        console.log('[tagProductNow] Application de la logique MM avec:', { mkNorm, baseMmTags });
-        next = applyMarkingsTag(next, baseMmTags, mkNorm);
+        console.log('[tagProductNow] Application de la logique avec:', { mkNorm, baseMmTags });
+        next = applyTagsLogic(next, baseMmTags, mkNorm);
       } else {
         console.log('[tagProductNow] Pas de logique MM à appliquer');
       }
@@ -162,6 +190,7 @@ async function tagProductNow(productIdNum, customerTag, options = {}) {
           nextTitle = prefixRe.test(baseTitle) ? baseTitle : `${comp} - ${baseTitle}`;
         }
       }
+      
       const twoSuffix = ' - 2 marquages';
       if (mkNorm === 2) {
         if (!nextTitle.endsWith(twoSuffix)) nextTitle += twoSuffix;
