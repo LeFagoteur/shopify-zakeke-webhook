@@ -116,8 +116,11 @@ function applyTagsLogic(existingTags, baseMmTags, markings) {
 
     console.log('[applyTagsLogic] Tags à appliquer:', tagsToApply);
 
-    // Résultat final : autres tags existants + nouveaux tags MM
-    const result = Array.from(new Set([...existingOtherTags, ...tagsToApply]));
+    // IMPORTANT : On supprime TOUS les tags MM existants d'abord
+    const cleanedOtherTags = existingTags.filter(t => !/-[12]M$/i.test(t));
+    
+    // Résultat final : autres tags (sans MM) + nouveaux tags MM
+    const result = Array.from(new Set([...cleanedOtherTags, ...tagsToApply]));
     console.log('[applyTagsLogic] Résultat final:', result);
     return result;
   }
