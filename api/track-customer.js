@@ -1,8 +1,6 @@
 // api/track-customer.js
 // Tracking client Pro: silencieux, dédoublonné, rate-limité (CommonJS)
 
-const BLACKLISTED_TAGS = ['membre-pro', 'membre-premium', 'membre-gratuit'];
-
 // CORS permissif mais sain (ajuste si tu veux serrer)
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN_REGEX
   ? new RegExp(process.env.ALLOWED_ORIGIN_REGEX)
@@ -17,7 +15,7 @@ function setCors(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
 }
 
-// Stockage en mémoire (volatile, c’est voulu)
+// Stockage en mémoire (volatile, c'est voulu)
 if (!global.activeProSessions) global.activeProSessions = new Map(); // customerId -> sessionData
 if (!global.lastActionMap)     global.lastActionMap     = new Map(); // key(customerId+action) -> ts
 
@@ -27,7 +25,20 @@ const ACTION_COOLDOWN  = 5 * 1000;       // 5 s par couple (customerId, action) 
 function isValidProTagArray(tags) {
   if (!tags) return null;
   const arr = Array.isArray(tags) ? tags : String(tags).split(',').map(t => String(t).trim());
-  const pro = arr.find(tag => tag && tag.toLowerCase().startsWith('pro') && !BLACKLISTED_TAGS.includes(tag));
+  
+  const pro = arr.find(tag => {
+    if (!tag) return false;
+    const normalized = tag.toLowerCase().trim();
+    
+    // Doit commencer par "pro"
+    if (!normalized.startsWith('pro')) return false;
+    
+    // Doit avoir plus de 3 caractères
+    if (normalized.length < 4) return false;
+    
+    return true;
+  });
+  
   return pro || null;
 }
 
@@ -62,10 +73,12 @@ module.exports = async function handler(req, res) {
 
   try {
     const { customerId, customerEmail, customerTags, action = 'activity' } = parseBody(req.body) || {};
+    
     // Pas de données minimales -> on se tait (204), inutile de polluer en 400
     if (!customerId || !customerEmail) return res.status(204).end();
 
     const validTag = isValidProTagArray(customerTags);
+    
     // Non-Pro -> 204 silencieux
     if (!validTag) return res.status(204).end();
 
@@ -77,7 +90,7 @@ module.exports = async function handler(req, res) {
     global.lastActionMap.set(key, now);
 
     const companyName = extractCompanyName(validTag);
-
+    
     // Enregistrer/rafraîchir la session
     const sessionData = {
       customerId,
@@ -93,7 +106,7 @@ module.exports = async function handler(req, res) {
 
     // Log discret pour debug, réponse 200 uniquement quand on garde quelque chose
     console.log('[track-customer] updated', { customerId, action });
-
+    
     return res.status(200).json({
       success: true,
       sessionId: sessionData.sessionId,
