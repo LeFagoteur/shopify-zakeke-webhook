@@ -42,7 +42,7 @@ const isValidPro = t => {
   // Doit avoir plus de 3 caractères
   if (normalized.length <= 3) return false;
   
-  // Exclut les tags qui contiennent "membre" (couvre membre-pro, membre-premium, membre-gratuit)
+  // Exclut les tags qui contiennent "membre"
   if (normalized.includes('membre')) return false;
   
   return true;
