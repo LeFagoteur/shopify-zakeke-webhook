@@ -31,8 +31,7 @@ function gcMaps() {
   for (const [k, v] of global.productCustomerMap.entries()) if (now - v.createdAt > TTL_MS) global.productCustomerMap.delete(k);
 }
 
-const BLACKLISTED = ['membre-pro','membre-premium','membre-gratuit'];
-const isValidPro = t => !!t && t.toLowerCase().startsWith('pro') && !BLACKLISTED.includes(t) && t.length > 3;
+const isValidPro = t => !!t && t.toLowerCase().startsWith('pro') && t.length > 3;
 
 async function shopifyGraphQL(query, variables = {}) {
   const r = await fetch(`https://${SHOPIFY_SHOP_DOMAIN}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
