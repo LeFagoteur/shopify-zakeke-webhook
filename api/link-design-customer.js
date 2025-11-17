@@ -32,7 +32,7 @@ function gcMaps() {
 }
 
 // ✅ Nouvelle logique de validation
-const isValidTag = t => {
+const isValidPro = t => {
   if (!t) return false;
   const normalized = t.toLowerCase().trim();
   
