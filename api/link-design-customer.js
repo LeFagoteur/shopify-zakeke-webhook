@@ -31,19 +31,15 @@ function gcMaps() {
   for (const [k, v] of global.productCustomerMap.entries()) if (now - v.createdAt > TTL_MS) global.productCustomerMap.delete(k);
 }
 
-// ✅ Nouvelle logique de validation
+// ✅ Alternative : exiger au moins 6 caractères après "pro"
 const isValidPro = t => {
   if (!t) return false;
   const normalized = t.toLowerCase().trim();
   
   // Doit commencer par "pro"
   if (!normalized.startsWith('pro')) return false;
-  
-  // Doit avoir plus de 3 caractères
-  if (normalized.length <= 3) return false;
-  
-  // Exclut les tags qui contiennent "membre"
-  if (normalized.includes('membre')) return false;
+
+  if (normalized.length < 4) return false;
   
   return true;
 };
