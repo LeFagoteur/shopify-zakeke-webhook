@@ -1,6 +1,8 @@
 // api/track-customer.js
 // Tracking client Pro: silencieux, dédoublonné, rate-limité (CommonJS)
 
+const BLACKLISTED_TAGS = ['membre-pro', 'membre-premium', 'membre-gratuit'];
+
 // CORS permissif mais sain (ajuste si tu veux serrer)
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN_REGEX
   ? new RegExp(process.env.ALLOWED_ORIGIN_REGEX)
@@ -25,7 +27,7 @@ const ACTION_COOLDOWN  = 5 * 1000;       // 5 s par couple (customerId, action) 
 function isValidProTagArray(tags) {
   if (!tags) return null;
   const arr = Array.isArray(tags) ? tags : String(tags).split(',').map(t => String(t).trim());
-  const pro = arr.find(tag => tag && tag.toLowerCase().startsWith('pro') && tag.length > 3);
+  const pro = arr.find(tag => tag && tag.toLowerCase().startsWith('pro') && !BLACKLISTED_TAGS.includes(tag));
   return pro || null;
 }
 
