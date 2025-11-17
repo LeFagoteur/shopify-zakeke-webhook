@@ -31,8 +31,22 @@ function gcMaps() {
   for (const [k, v] of global.productCustomerMap.entries()) if (now - v.createdAt > TTL_MS) global.productCustomerMap.delete(k);
 }
 
-const BLACKLISTED = ['membre-pro','membre-premium','membre-gratuit'];
-const isValidPro = t => !!t && t.toLowerCase().startsWith('pro') && !BLACKLISTED.includes(t) && t.length > 3;
+// ✅ Nouvelle logique de validation
+const isValidTag = t => {
+  if (!t) return false;
+  const normalized = t.toLowerCase().trim();
+  
+  // Doit commencer par "pro"
+  if (!normalized.startsWith('pro')) return false;
+  
+  // Doit avoir plus de 3 caractères
+  if (normalized.length <= 3) return false;
+  
+  // Exclut les tags qui contiennent "membre" (couvre membre-pro, membre-premium, membre-gratuit)
+  if (normalized.includes('membre')) return false;
+  
+  return true;
+};
 
 async function shopifyGraphQL(query, variables = {}) {
   const r = await fetch(`https://${SHOPIFY_SHOP_DOMAIN}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
